@@ -98,9 +98,10 @@ public class ServerProcessManager : IServerProcessManager
         // normal path; the job object is what saves us when devenv.exe dies without it.
         AssignToJobObject(process);
 
-        // Start reading output streams (server logs go to stderr by convention)
-        _ = ReadOutputAsync(process.StandardOutput);
-        _ = ReadOutputAsync(process.StandardError);
+        // Start reading output streams (server logs go to stderr by convention). Run them on
+        // the thread pool: a reader must never hold up StartAsync, which callers now await.
+        _ = Task.Run(() => ReadOutputAsync(process.StandardOutput));
+        _ = Task.Run(() => ReadOutputAsync(process.StandardError));
 
         Log($"Server started (PID: {process.Id})");
         Log($"Binding: http://{settings.BindingAddress}:{settings.Port}");
@@ -277,10 +278,12 @@ public class ServerProcessManager : IServerProcessManager
     {
         try
         {
-            while (!reader.EndOfStream)
+            // EndOfStream blocks until data arrives or the pipe closes, and the server rarely
+            // writes to stdout, so it stalled StartAsync; ReadLineAsync returns null at the end
+            string? line;
+            while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
             {
-                var line = await reader.ReadLineAsync().ConfigureAwait(false);
-                if (!string.IsNullOrEmpty(line))
+                if (line.Length > 0)
                 {
                     Log($"[SERVER] {line}");
                 }
