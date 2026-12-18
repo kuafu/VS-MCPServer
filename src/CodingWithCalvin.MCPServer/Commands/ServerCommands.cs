@@ -72,7 +72,7 @@ internal sealed class ServerCommands
         }
     }
 
-    private static ServerStartSettings CaptureSettings()
+    internal static ServerStartSettings CaptureSettings()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
@@ -81,7 +81,7 @@ internal sealed class ServerCommands
         return new ServerStartSettings
         {
             BindingAddress = settings?.BindingAddress ?? "localhost",
-            Port = settings?.Port ?? 5050,
+            Port = MCPServerPackage.ResolveEffectivePort(),
             ServerName = settings?.ServerName ?? "Visual Studio MCP",
             LogLevel = settings?.LogLevel.ToString() ?? "Information",
             LogRetentionDays = settings?.LogRetentionDays ?? 7,
@@ -143,7 +143,9 @@ internal sealed class ServerCommands
 
     private static void OnCopyServerUrl(object sender, EventArgs e)
     {
-        var port = MCPServerPackage.Settings?.Port ?? 5050;
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        var port = MCPServerPackage.ResolveEffectivePort();
         var url = $"http://localhost:{port}/sse";
         Clipboard.SetText(url);
     }

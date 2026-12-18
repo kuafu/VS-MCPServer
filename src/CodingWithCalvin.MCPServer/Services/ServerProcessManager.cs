@@ -31,8 +31,10 @@ public class ServerProcessManager : IServerProcessManager
     private StreamWriter? _logFileWriter;
     private string? _logFilePath;
     private IVsOutputWindowPane? _outputPane;
+    private int? _currentPort;
 
     public bool IsRunning => _serverProcess != null && !_serverProcess.HasExited;
+    public int? CurrentPort => IsRunning ? _currentPort : null;
     public string? LogFilePath => _logFilePath;
 
     [ImportingConstructor]
@@ -112,6 +114,8 @@ public class ServerProcessManager : IServerProcessManager
         {
             throw new InvalidOperationException($"MCP Server process exited immediately with code {process.ExitCode}");
         }
+
+        _currentPort = settings.Port;
     }
 
     /// <remarks>
@@ -126,6 +130,7 @@ public class ServerProcessManager : IServerProcessManager
         // Capture reference to avoid race conditions during shutdown
         var process = _serverProcess;
         _serverProcess = null;
+        _currentPort = null;
 
         if (process != null)
         {

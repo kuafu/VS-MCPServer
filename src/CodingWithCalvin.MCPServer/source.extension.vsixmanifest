@@ -1,10 +1,10 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Id="VS-MCPServer" Version="2026.8.5.1" Language="en-US" Publisher="Coding With Calvin" />
-    <DisplayName>MCP Server</DisplayName>
-    <Description xml:space="preserve">Exposes Visual Studio features as an MCP (Model Context Protocol) server, enabling AI assistants like Claude to interact with Visual Studio programmatically.</Description>
-    <MoreInfo>https://github.com/CodingWithCalvin/VS-MCPServer</MoreInfo>
+    <Identity Id="VS-MCPServer.Lyra" Version="2026.8.5.1" Language="en-US" Publisher="Coding With Calvin" />
+    <DisplayName>MCP Server (Lyra)</DisplayName>
+    <Description xml:space="preserve">Lyra fork of CodingWithCalvin/VS-MCPServer: adds a per-solution port override (.vs/vs-mcp.json) so several Visual Studio instances can run their MCP servers side by side. Uninstall the original MCP Server extension first; both register the same package.</Description>
+    <MoreInfo>https://github.com/kuafu/VS-MCPServer</MoreInfo>
     <License>resources\LICENSE</License>
     <Icon>resources\logo.png</Icon>
     <PreviewImage>resources\logo.png</PreviewImage>

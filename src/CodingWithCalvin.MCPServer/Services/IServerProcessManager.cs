@@ -15,6 +15,10 @@ public struct ServerStartSettings
 public interface IServerProcessManager
 {
     bool IsRunning { get; }
+
+    /// <summary>Port the running server was started on, or null when it is not running.</summary>
+    int? CurrentPort { get; }
+
     string? LogFilePath { get; }
 
     Task StartAsync(ServerStartSettings settings);

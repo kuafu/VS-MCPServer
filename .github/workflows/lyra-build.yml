@@ -1,0 +1,62 @@
+name: Lyra Build
+
+# Builds the Lyra fork (per-solution port override) into an installable VSIX.
+# No telemetry key is injected: HoneycombConfig.ApiKey stays PLACEHOLDER, which disables the exporter.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - lyra
+    paths:
+      - 'src/**'
+      - '.github/workflows/lyra-build.yml'
+
+env:
+  PROJECT_PATH: src/CodingWithCalvin.MCPServer/CodingWithCalvin.MCPServer.csproj
+  TEST_PROJECT: src/CodingWithCalvin.MCPServer.Tests/CodingWithCalvin.MCPServer.Tests.csproj
+  OUTPUT_PATH: src/CodingWithCalvin.MCPServer/bin/Release/net48
+  VSIX_FILE: CodingWithCalvin.MCPServer.vsix
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Generate Version
+      id: version
+      shell: pwsh
+      run: |
+        $now = Get-Date
+        echo "version=$($now.Year).$($now.Month).$($now.Day).${{ github.run_number }}" >> $env:GITHUB_OUTPUT
+
+    - name: Build
+      run: dotnet build ${{ env.PROJECT_PATH }} -c Release -p:SetVsixVersion=${{ steps.version.outputs.version }}
+
+    # Same global properties as the build step so MSBuild reuses the built extension
+    - name: Test
+      run: dotnet test ${{ env.TEST_PROJECT }} -c Release -p:SetVsixVersion=${{ steps.version.outputs.version }}
+
+    - name: Hash
+      shell: pwsh
+      run: |
+        $vsix = Join-Path '${{ env.OUTPUT_PATH }}' '${{ env.VSIX_FILE }}'
+        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $vsix).Hash
+        $info = [ordered]@{ version = '${{ steps.version.outputs.version }}'; sha = '${{ github.sha }}'; vsixSha256 = $hash }
+        $info | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path '${{ env.OUTPUT_PATH }}' 'lyra-build.json')
+        "VSIX SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+        "Version: ${{ steps.version.outputs.version }}" >> $env:GITHUB_STEP_SUMMARY
+
+    - name: Upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: VS-MCPServer-Lyra-${{ steps.version.outputs.version }}
+        path: |
+          ${{ env.OUTPUT_PATH }}/${{ env.VSIX_FILE }}
+          ${{ env.OUTPUT_PATH }}/lyra-build.json

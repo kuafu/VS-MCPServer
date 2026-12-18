@@ -9,6 +9,7 @@ using CodingWithCalvin.MCPServer.Services;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Events;
 using Microsoft.VisualStudio.Shell.Interop;
 
 namespace CodingWithCalvin.MCPServer;
@@ -42,6 +43,8 @@ public sealed class MCPServerPackage : AsyncPackage
     public static SettingsDialogPage? Settings { get; private set; }
 
     private IComponentModel? _componentModel;
+    private SolutionPortCoordinator? _portCoordinator;
+    private bool _solutionEventsSubscribed;
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
@@ -62,34 +65,122 @@ public sealed class MCPServerPackage : AsyncPackage
             .WithEnvironmentAttributes();
 
 #if !DEBUG
-        builder
-            .WithOtlpHttp("https://api.honeycomb.io")
-            .WithHeader("x-honeycomb-team", HoneycombConfig.ApiKey);
+        // Builds without an injected key (forks, local builds) send no telemetry
+        if (HoneycombConfig.ApiKey != "PLACEHOLDER")
+        {
+            builder
+                .WithOtlpHttp("https://api.honeycomb.io")
+                .WithHeader("x-honeycomb-team", HoneycombConfig.ApiKey);
+        }
 #endif
 
         builder.Initialize();
 
         await ServerCommands.InitializeAsync(this);
 
-        // Auto-start server if configured
-        if (Settings.AutoStart)
+        // Re-evaluate the port whenever a solution finishes opening. Closing a solution is
+        // deliberately not handled: agents close and reopen solutions over MCP.
+        SolutionEvents.OnAfterOpenSolution += OnAfterOpenSolution;
+        _solutionEventsSubscribed = true;
+
+        // Auto-start server if configured. If a solution is already open, its port wins.
+        ApplySolutionPort("package initialized");
+    }
+
+    private void OnAfterOpenSolution(object? sender, OpenSolutionEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        ApplySolutionPort("solution opened");
+    }
+
+    /// <summary>
+    /// Starts or restarts the server on the port the current solution resolves to. Only acts
+    /// when auto-start is enabled; manually started servers are left alone.
+    /// </summary>
+    private void ApplySolutionPort(string reason)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        if (Settings == null || !Settings.AutoStart)
         {
-            InitializeServices();
-            if (ServerManager != null)
-            {
-                // Capture settings on UI thread (including output pane), then start on background
-                var startSettings = new Services.ServerStartSettings
-                {
-                    BindingAddress = Settings.BindingAddress,
-                    Port = Settings.Port,
-                    ServerName = Settings.ServerName,
-                    LogLevel = Settings.LogLevel.ToString(),
-                    LogRetentionDays = Settings.LogRetentionDays,
-                    OutputPane = OutputPaneService?.GetPane()
-                };
-                _ = Task.Run(async () => await ServerManager.StartAsync(startSettings));
-            }
+            return;
         }
+
+        InitializeServices();
+        var serverManager = ServerManager;
+        if (serverManager == null)
+        {
+            return;
+        }
+
+        // Capture settings on UI thread (including output pane and port), then run on background
+        var startSettings = ServerCommands.CaptureSettings();
+        var pane = startSettings.OutputPane;
+        var port = startSettings.Port;
+
+        _portCoordinator ??= new SolutionPortCoordinator(
+            () => serverManager.CurrentPort,
+            () => serverManager.StopAsync(),
+            message => WriteToPane(pane, message));
+
+        var coordinator = _portCoordinator;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await coordinator.EnsurePortAsync(port, () => serverManager.StartAsync(startSettings), reason);
+            }
+            catch (Exception ex)
+            {
+                // Fire-and-forget boundary: surface the failure instead of leaving it unobserved.
+                WriteToPane(pane, $"[Port] Failed to apply port {port} ({reason}): {ex.Message}");
+                VsixTelemetry.TrackException(ex);
+            }
+        });
+    }
+
+    private static void WriteToPane(IVsOutputWindowPane? pane, string message)
+    {
+        try
+        {
+            pane?.OutputStringThreadSafe($"[{DateTime.Now:HH:mm:ss.fff}] {message}{Environment.NewLine}");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"MCPServer: error writing to output pane: {ex}");
+        }
+    }
+
+    /// <summary>
+    /// Port for the current solution: the <c>.vs/vs-mcp.json</c> override when valid, otherwise
+    /// the global setting. Must be called on the UI thread because it reads the DTE.
+    /// </summary>
+    internal static int ResolveEffectivePort()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        var globalPort = Settings?.Port ?? 5050;
+        var dte = Package.GetGlobalService(typeof(EnvDTE.DTE)) as EnvDTE.DTE;
+        var solutionFullName = dte?.Solution?.FullName;
+
+        if (string.IsNullOrEmpty(solutionFullName))
+        {
+            return globalPort;
+        }
+
+        var pane = OutputPaneService?.GetPane();
+        var port = SolutionPortResolver.ResolvePortFromDisk(
+            solutionFullName,
+            globalPort,
+            message => WriteToPane(pane, $"[Port] {message}"));
+
+        var source = port == globalPort
+            ? "global setting"
+            : $"override file {SolutionPortResolver.OverrideFilePath(solutionFullName)}";
+        WriteToPane(pane, $"[Port] Using port {port} for solution '{solutionFullName}' ({source}).");
+
+        return port;
     }
 
     public void InitializeServices()
@@ -144,6 +235,12 @@ public sealed class MCPServerPackage : AsyncPackage
                 System.Diagnostics.Debug.WriteLine($"MCPServer: error disposing debugger performance counters: {ex}");
             }
             DebuggerPerformanceCounters = null;
+
+            if (_solutionEventsSubscribed)
+            {
+                SolutionEvents.OnAfterOpenSolution -= OnAfterOpenSolution;
+                _solutionEventsSubscribed = false;
+            }
 
             var serverManager = ServerManager;
 
