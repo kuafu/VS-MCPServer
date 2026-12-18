@@ -9,7 +9,6 @@ using CodingWithCalvin.MCPServer.Services;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
-using Microsoft.VisualStudio.Shell.Events;
 using Microsoft.VisualStudio.Shell.Interop;
 
 namespace CodingWithCalvin.MCPServer;
@@ -44,7 +43,8 @@ public sealed class MCPServerPackage : AsyncPackage
 
     private IComponentModel? _componentModel;
     private SolutionPortCoordinator? _portCoordinator;
-    private bool _solutionEventsSubscribed;
+    private IVsSolution? _solution;
+    private uint _solutionEventsCookie;
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
@@ -81,17 +81,15 @@ public sealed class MCPServerPackage : AsyncPackage
 
         // Re-evaluate the port whenever a solution finishes opening. Closing a solution is
         // deliberately not handled: agents close and reopen solutions over MCP.
-        SolutionEvents.OnAfterOpenSolution += OnAfterOpenSolution;
-        _solutionEventsSubscribed = true;
+        // IVsSolutionEvents is raised on the UI thread for every open, including automation.
+        _solution = await GetServiceAsync(typeof(SVsSolution)) as IVsSolution;
+        if (_solution != null)
+        {
+            _solution.AdviseSolutionEvents(new SolutionOpenedListener(() => ApplySolutionPort("solution opened")), out _solutionEventsCookie);
+        }
 
         // Auto-start server if configured. If a solution is already open, its port wins.
         ApplySolutionPort("package initialized");
-    }
-
-    private void OnAfterOpenSolution(object? sender, OpenSolutionEventArgs e)
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        ApplySolutionPort("solution opened");
     }
 
     /// <summary>
@@ -237,10 +235,10 @@ public sealed class MCPServerPackage : AsyncPackage
             }
             DebuggerPerformanceCounters = null;
 
-            if (_solutionEventsSubscribed)
+            if (_solution != null && _solutionEventsCookie != 0)
             {
-                SolutionEvents.OnAfterOpenSolution -= OnAfterOpenSolution;
-                _solutionEventsSubscribed = false;
+                _solution.UnadviseSolutionEvents(_solutionEventsCookie);
+                _solutionEventsCookie = 0;
             }
 
             var serverManager = ServerManager;
