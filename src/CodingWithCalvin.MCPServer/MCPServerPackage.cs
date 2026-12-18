@@ -128,7 +128,7 @@ public sealed class MCPServerPackage : AsyncPackage
         {
             try
             {
-                await coordinator.EnsurePortAsync(port, () => serverManager.StartAsync(startSettings), reason);
+                await coordinator.EnsurePortAsync(port, () => serverManager.StartAsync(startSettings), reason, message => WriteToPane(pane, message));
             }
             catch (Exception ex)
             {

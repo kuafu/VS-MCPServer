@@ -14,7 +14,7 @@ internal sealed class SolutionPortCoordinator
     private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
     private readonly Func<int?> _getCurrentPort;
     private readonly Func<Task> _stopAsync;
-    private readonly Action<string> _log;
+    private Action<string> _log;
 
     /// <param name="getCurrentPort">Port the running server uses, or null when it is not running.</param>
     /// <param name="stopAsync">Stops the running server.</param>
@@ -34,12 +34,20 @@ internal sealed class SolutionPortCoordinator
     /// <param name="startAsync">Starts the server on <paramref name="desiredPort"/>.</param>
     /// <param name="reason">Short description of what triggered this, for the log.</param>
     /// <returns>True when a start or restart was performed.</returns>
-    internal async Task<bool> EnsurePortAsync(int desiredPort, Func<Task> startAsync, string reason)
+    internal async Task<bool> EnsurePortAsync(int desiredPort, Func<Task> startAsync, string reason, Action<string>? log = null)
     {
+        // The caller passes the output pane it captured for this call; the one captured at construction may be stale
+        if (log != null)
+        {
+            _log = log;
+        }
+
+        _log($"[Port] {reason}: want port {desiredPort}, waiting for the port lock.");
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             var currentPort = _getCurrentPort();
+            _log($"[Port] {reason}: lock acquired, server port is {(currentPort.HasValue ? currentPort.Value.ToString() : "none")}.");
 
             if (currentPort == null)
             {
