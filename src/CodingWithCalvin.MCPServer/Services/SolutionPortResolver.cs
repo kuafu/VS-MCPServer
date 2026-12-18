@@ -80,12 +80,8 @@ internal static class SolutionPortResolver
             return globalPort;
         }
 
-        long port;
-        try
-        {
-            port = portToken.Value<long>();
-        }
-        catch (OverflowException)
+        // Newtonsoft keeps integers beyond Int64 as BigInteger, so check the stored type instead of converting
+        if (!(portToken is JValue { Value: long port }))
         {
             warn?.Invoke($"Ignoring port override file '{filePath}': \"port\" is out of range 1-65535. Using global port {globalPort}.");
             return globalPort;
