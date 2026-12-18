@@ -66,7 +66,8 @@ public sealed class MCPServerPackage : AsyncPackage
 
 #if !DEBUG
         // Builds without an injected key (forks, local builds) send no telemetry
-        if (HoneycombConfig.ApiKey != "PLACEHOLDER")
+        // string.Equals keeps the const key from being folded into unreachable code (CS0162)
+        if (!string.Equals(HoneycombConfig.ApiKey, "PLACEHOLDER", StringComparison.Ordinal))
         {
             builder
                 .WithOtlpHttp("https://api.honeycomb.io")
