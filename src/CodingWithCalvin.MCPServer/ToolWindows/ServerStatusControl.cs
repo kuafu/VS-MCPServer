@@ -65,14 +65,18 @@ internal sealed class ServerStatusControl : UserControl
         // Announced by screen readers when the state changes.
         AutomationProperties.SetLiveSetting(_headline, AutomationLiveSetting.Polite);
 
+        // A panel of their own, so that in a narrow window the buttons move to the next line together.
+        var buttons = new WrapPanel();
+        buttons.Children.Add(_start);
+        buttons.Children.Add(_stop);
+        buttons.Children.Add(_restart);
+        buttons.Children.Add(CreateButton("复制地址", ServerCommands.OnCopyServerUrl));
+
         // State and buttons share the first line and stay put; only the details below scroll.
         // Docked at the bottom, where the window opens first, it is wide but not tall.
         var header = new WrapPanel { Margin = new Thickness(12, 8, 12, 0) };
         header.Children.Add(title);
-        header.Children.Add(_start);
-        header.Children.Add(_stop);
-        header.Children.Add(_restart);
-        header.Children.Add(CreateButton("复制地址", ServerCommands.OnCopyServerUrl));
+        header.Children.Add(buttons);
         DockPanel.SetDock(header, Dock.Top);
 
         var details = new StackPanel { Margin = new Thickness(12, 0, 12, 8) };
