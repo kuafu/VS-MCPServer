@@ -122,7 +122,7 @@ internal static class ServerStatusText
         {
             new ServerStatusRow("地址", Url(port)),
             new ServerStatusRow("端口来源", PortSource(status)),
-            new ServerStatusRow("最近调用", LastCall(status.Activity, utcNow)),
+            new ServerStatusRow("最近调用", status.IsProcessRunning ? LastCall(status.Activity, utcNow) : "服务未运行"),
             new ServerStatusRow("方案", string.IsNullOrEmpty(status.SolutionPath) ? "没有打开方案" : status.SolutionPath!),
             new ServerStatusRow("VS 进程号", status.VisualStudioProcessId.ToString()),
             new ServerStatusRow("扩展版本", status.ExtensionVersion)

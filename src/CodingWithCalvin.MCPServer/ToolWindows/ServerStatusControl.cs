@@ -32,7 +32,7 @@ internal sealed class ServerStatusControl : UserControl
 
     private readonly TextBlock _headline = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 15 };
     private readonly TextBlock _hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(18, 4, 0, 0) };
-    private readonly Grid _rows = new Grid { Margin = new Thickness(18, 10, 0, 0) };
+    private readonly Grid _rows = new Grid { Margin = new Thickness(18, 6, 0, 0) };
     private readonly Button _start;
     private readonly Button _stop;
     private readonly Button _restart;
@@ -53,30 +53,40 @@ internal sealed class ServerStatusControl : UserControl
         _rows.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var title = new StackPanel { Orientation = Orientation.Horizontal };
+        var title = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 0, 24, 4),
+            VerticalAlignment = VerticalAlignment.Center
+        };
         title.Children.Add(_dot);
         title.Children.Add(_headline);
 
         // Announced by screen readers when the state changes.
         AutomationProperties.SetLiveSetting(_headline, AutomationLiveSetting.Polite);
 
-        var buttons = new WrapPanel { Margin = new Thickness(18, 12, 0, 0) };
-        buttons.Children.Add(_start);
-        buttons.Children.Add(_stop);
-        buttons.Children.Add(_restart);
-        buttons.Children.Add(CreateButton("复制地址", ServerCommands.OnCopyServerUrl));
+        // State and buttons share the first line and stay put; only the details below scroll.
+        // Docked at the bottom, where the window opens first, it is wide but not tall.
+        var header = new WrapPanel { Margin = new Thickness(12, 8, 12, 0) };
+        header.Children.Add(title);
+        header.Children.Add(_start);
+        header.Children.Add(_stop);
+        header.Children.Add(_restart);
+        header.Children.Add(CreateButton("复制地址", ServerCommands.OnCopyServerUrl));
+        DockPanel.SetDock(header, Dock.Top);
 
-        var content = new StackPanel { Margin = new Thickness(12) };
-        content.Children.Add(title);
-        content.Children.Add(_hint);
-        content.Children.Add(_rows);
-        content.Children.Add(buttons);
+        var details = new StackPanel { Margin = new Thickness(12, 0, 12, 8) };
+        details.Children.Add(_hint);
+        details.Children.Add(_rows);
 
-        Content = new ScrollViewer
+        var content = new DockPanel();
+        content.Children.Add(header);
+        content.Children.Add(new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = content
-        };
+            Content = details
+        });
+        Content = content;
 
         _timer = new DispatcherTimer { Interval = RefreshInterval };
         _timer.Tick += (sender, e) => _ = RefreshAsync();

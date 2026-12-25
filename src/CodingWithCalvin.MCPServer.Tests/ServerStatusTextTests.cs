@@ -36,6 +36,7 @@ public class ServerStatusTextTests
         var free = ServerStatusText.Describe(status, Now);
         Assert.Equal(ServerHealth.Stopped, free.Health);
         Assert.Equal("已停止 · 端口 5051", free.Headline);
+        Assert.Equal("服务未运行", Row(free, "最近调用"));
         Assert.Null(free.Hint);
 
         status.IsPortTaken = true;
