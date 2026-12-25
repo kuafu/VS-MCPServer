@@ -602,8 +602,30 @@ internal sealed class DialogAutomation
             return false;
         }
 
-        ((InvokePattern)pattern).Invoke();
+        try
+        {
+            ((InvokePattern)pattern).Invoke();
+        }
+        catch (InvalidOperationException ex) when (ex is not ElementNotEnabledException
+            && TryPostClick(new IntPtr(element.Current.NativeWindowHandle)))
+        {
+            // UI Automation focuses a Win32 button before pressing it, and no window can take the
+            // focus while the workstation is locked. The button still handles a posted click.
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// Presses a Win32 button without needing the focus. Returns false for anything else.
+    /// </summary>
+    internal static bool TryPostClick(IntPtr button)
+    {
+        var className = new StringBuilder(16);
+        return button != IntPtr.Zero
+            && NativeMethods.GetClassName(button, className, className.Capacity) > 0
+            && className.ToString() == "Button"
+            && NativeMethods.PostMessage(button, NativeMethods.BM_CLICK, IntPtr.Zero, IntPtr.Zero);
     }
 
     private static bool IsOpen(IntPtr handle) =>
@@ -668,6 +690,7 @@ internal sealed class DialogAutomation
         public const int GWL_EXSTYLE = -20;
         public const int WS_EX_NOACTIVATE = 0x08000000;
         public const uint GW_OWNER = 4;
+        public const uint BM_CLICK = 0x00F5;
 
         public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
@@ -698,6 +721,10 @@ internal sealed class DialogAutomation
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
         [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
         public static extern int GetWindowLong(IntPtr hWnd, int nIndex);

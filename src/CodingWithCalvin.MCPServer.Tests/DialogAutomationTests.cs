@@ -314,6 +314,31 @@ public class DialogAutomationTests
     }
 
     [Fact]
+    public async Task TryPostClick_PressesAWin32Button_AndRefusesOtherWindows()
+    {
+        const string Title = "Posted click test";
+        var automation = new DialogAutomation();
+
+        using var host = new DialogThread(() =>
+        {
+            using var owner = new Forms.Form();
+            _ = owner.Handle;
+
+            return Forms.MessageBox.Show(owner, "Text", Title, Forms.MessageBoxButtons.YesNo);
+        });
+
+        var dialog = await WaitForDialogAsync(automation, host, Title);
+        Assert.True(DialogAutomation.TryParseId(dialog.Id, out var handle));
+
+        Assert.False(DialogAutomation.TryPostClick(IntPtr.Zero));
+        Assert.False(DialogAutomation.TryPostClick(handle));
+
+        var firstButton = NativeMethods.FindWindowEx(handle, IntPtr.Zero, "Button", null);
+        Assert.True(DialogAutomation.TryPostClick(firstButton));
+        Assert.Equal(Forms.DialogResult.Yes, host.WaitForResult());
+    }
+
+    [Fact]
     public async Task WpfDialog_IsListedAndAnsweredByButtonName()
     {
         const string Title = "Hot Reload dialog test";
@@ -561,6 +586,9 @@ public class DialogAutomationTests
         public const uint Infinite = 0xFFFFFFFF;
 
         public delegate bool EnumThreadWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr childAfter, string className, string? windowName);
 
         [DllImport("kernel32.dll")]
         public static extern uint GetCurrentThreadId();
