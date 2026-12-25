@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Threading.Tasks;
 using CodingWithCalvin.MCPServer.Shared.Models;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace CodingWithCalvin.MCPServer.Server.Tools;
@@ -28,13 +29,19 @@ public class DebuggerTools
     }
 
     [McpServerTool(Name = "debugger_launch", Destructive = false)]
-    [Description("Start debugging a project (equivalent to F5). If projectName is specified, that project becomes the startup project and is launched; the startup project stays changed. Otherwise debugs the current startup project. A solution must be open. Use debugger_status to check the resulting state.")]
+    [Description("Start debugging a project (equivalent to F5). If projectName is specified, that project becomes the startup project and is launched; the startup project stays changed. Otherwise debugs the current startup project. A solution must be open. Use debugger_status to check the resulting state. With arguments, the result includes the process ID and command line, but Visual Studio does not check whether the build is up to date, so build first; the call is refused while a debugging session or a build is running.")]
     public async Task<string> DebugLaunchAsync(
-        [Description("Optional: The display name of the project to debug (e.g., 'MyProject'). Sets it as the startup project and launches it. Use project_list to see available project names.")] string? projectName = null)
+        [Description("Optional: The display name of the project to debug (e.g., 'MyProject'). Sets it as the startup project and launches it. Use project_list to see available project names.")] string? projectName = null,
+        [Description("Optional: Command-line arguments for this launch only. They replace the project's configured arguments completely (nothing is merged, $(Macros) are not expanded; an empty string means no arguments) and are not saved. The executable, working directory and environment still come from the project's debug settings.")] string? arguments = null)
     {
+        if (arguments != null)
+        {
+            return await LaunchWithArgumentsAsync(projectName, arguments, noDebug: false);
+        }
+
         if (projectName != null)
         {
-            var result = await _rpcClient.DebugLaunchProjectAsync(projectName, noDebug: false);
+            var result = await _rpcClient.DebugLaunchProjectAsync(projectName, noDebug: false, arguments: null);
             if (result.Started)
             {
                 return $"Debugging started for project: {projectName} (now the startup project)";
@@ -51,13 +58,19 @@ public class DebuggerTools
     }
 
     [McpServerTool(Name = "debugger_launch_without_debugging", Destructive = false)]
-    [Description("Start a project without the debugger attached (equivalent to Ctrl+F5). If projectName is specified, that project becomes the startup project and is launched; the startup project stays changed. Otherwise runs the current startup project. The application runs normally without breakpoints or stepping. A solution must be open.")]
+    [Description("Start a project without the debugger attached (equivalent to Ctrl+F5). If projectName is specified, that project becomes the startup project and is launched; the startup project stays changed. Otherwise runs the current startup project. The application runs normally without breakpoints or stepping. A solution must be open. With arguments, the result includes the process ID and command line, but Visual Studio does not check whether the build is up to date, so build first; the call is refused while a debugging session or a build is running.")]
     public async Task<string> DebugLaunchWithoutDebuggingAsync(
-        [Description("Optional: The display name of the project to run (e.g., 'MyProject'). Sets it as the startup project and launches it. Use project_list to see available project names.")] string? projectName = null)
+        [Description("Optional: The display name of the project to run (e.g., 'MyProject'). Sets it as the startup project and launches it. Use project_list to see available project names.")] string? projectName = null,
+        [Description("Optional: Command-line arguments for this launch only. They replace the project's configured arguments completely (nothing is merged, $(Macros) are not expanded; an empty string means no arguments) and are not saved. The executable, working directory and environment still come from the project's debug settings.")] string? arguments = null)
     {
+        if (arguments != null)
+        {
+            return await LaunchWithArgumentsAsync(projectName, arguments, noDebug: true);
+        }
+
         if (projectName != null)
         {
-            var result = await _rpcClient.DebugLaunchProjectAsync(projectName, noDebug: true);
+            var result = await _rpcClient.DebugLaunchProjectAsync(projectName, noDebug: true, arguments: null);
             if (result.Started)
             {
                 return $"Started without debugging for project: {projectName} (now the startup project)";
@@ -71,6 +84,22 @@ public class DebuggerTools
             var success = await _rpcClient.DebugLaunchWithoutDebuggingAsync();
             return success ? "Started without debugging" : "Failed to start without debugging (is a solution open with a startup project configured?)";
         }
+    }
+
+    private async Task<string> LaunchWithArgumentsAsync(string? projectName, string arguments, bool noDebug)
+    {
+        var result = await _rpcClient.DebugLaunchProjectAsync(projectName, noDebug, arguments);
+        if (!result.Started)
+        {
+            // Returned as a tool error, so a client that goes on to wait for the process can tell
+            // that there is none.
+            throw new McpException($"The launch did not start. {result.Message}");
+        }
+
+        return $"{(noDebug ? "Started without debugging" : "Debugging started")}\n"
+            + $"ProcessId: {result.ProcessId}\n"
+            + $"CommandLine: {result.CommandLine}\n"
+            + $"WorkingDirectory: {result.WorkingDirectory}";
     }
 
     [McpServerTool(Name = "debugger_continue", Destructive = false)]

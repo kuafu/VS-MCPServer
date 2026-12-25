@@ -1636,7 +1636,7 @@ public class VisualStudioService : IVisualStudioService, IDisposable
         }
     }
 
-    public async Task<LaunchProjectResult> DebugLaunchProjectAsync(string projectName, bool noDebug)
+    public async Task<LaunchProjectResult> DebugLaunchProjectAsync(string? projectName, bool noDebug, string? arguments)
     {
         using var activity = VsixTelemetry.Tracer.StartActivity("DebugLaunchProject");
 
@@ -1650,8 +1650,8 @@ public class VisualStudioService : IVisualStudioService, IDisposable
                 return new LaunchProjectResult { Message = "No solution is open." };
             }
 
-            var targetProject = FindProject(dte.Solution, projectName);
-            if (targetProject == null)
+            var targetProject = projectName == null ? null : FindProject(dte.Solution, projectName);
+            if (projectName != null && targetProject == null)
             {
                 return new LaunchProjectResult
                 {
@@ -1671,15 +1671,23 @@ public class VisualStudioService : IVisualStudioService, IDisposable
             // SDK-style projects do not implement IVsDebuggableProjectCfg, so a project cannot be
             // launched directly. The launch goes through the solution's startup project, which is
             // set to the requested project and left set (the command resolves it asynchronously).
-            dte.Solution.SolutionBuild.StartupProjects = targetProject.UniqueName;
-
-            var savedStartup = (dte.Solution.SolutionBuild.StartupProjects as Array)?.GetValue(0) as string;
-            if (!string.Equals(savedStartup, targetProject.UniqueName, StringComparison.OrdinalIgnoreCase))
+            if (targetProject != null)
             {
-                return new LaunchProjectResult
+                dte.Solution.SolutionBuild.StartupProjects = targetProject.UniqueName;
+
+                var savedStartup = (dte.Solution.SolutionBuild.StartupProjects as Array)?.GetValue(0) as string;
+                if (!string.Equals(savedStartup, targetProject.UniqueName, StringComparison.OrdinalIgnoreCase))
                 {
-                    Message = $"Failed to make '{targetProject.Name}' the startup project."
-                };
+                    return new LaunchProjectResult
+                    {
+                        Message = $"Failed to make '{targetProject.Name}' the startup project."
+                    };
+                }
+            }
+
+            if (arguments != null)
+            {
+                return LaunchStartupProjectWithArguments(dte.Solution, noDebug, arguments);
             }
 
             dte.ExecuteCommand(noDebug ? "Debug.StartWithoutDebugging" : "Debug.Start");
@@ -1691,6 +1699,41 @@ public class VisualStudioService : IVisualStudioService, IDisposable
             activity?.RecordException(ex);
             return new LaunchProjectResult { Message = ex.Message };
         }
+    }
+
+    private LaunchProjectResult LaunchStartupProjectWithArguments(EnvDTE.Solution solution, bool noDebug, string arguments)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        // Visual Studio disables F5 during a build. This launch does not go through that command,
+        // so it has to refuse by itself instead of starting binaries that are being replaced.
+        if (solution.SolutionBuild.BuildState == vsBuildState.vsBuildStateInProgress)
+        {
+            return new LaunchProjectResult { Message = "A build is in progress. Wait for it to finish first." };
+        }
+
+        if (solution.SolutionBuild.StartupProjects is not Array { Length: 1 } startupProjects
+            || startupProjects.GetValue(0) is not string uniqueName)
+        {
+            return new LaunchProjectResult
+            {
+                Message = "Launching with arguments needs exactly one startup project. Pass projectName to choose it."
+            };
+        }
+
+        if (ServiceProvider.GetService(typeof(SVsSolution)) is not IVsSolution vsSolution
+            || ServiceProvider.GetService(typeof(SVsSolutionBuildManager)) is not IVsSolutionBuildManager buildManager
+            || ServiceProvider.GetService(typeof(SVsShellDebugger)) is not IVsDebugger4 debugger)
+        {
+            return new LaunchProjectResult { Message = "Visual Studio's launch services are not available." };
+        }
+
+        ErrorHandler.ThrowOnFailure(vsSolution.GetProjectOfUniqueName(uniqueName, out var hierarchy));
+        var configurations = new IVsProjectCfg[1];
+        ErrorHandler.ThrowOnFailure(
+            buildManager.FindActiveProjectCfg(IntPtr.Zero, IntPtr.Zero, hierarchy, configurations));
+
+        return DebugTargetLauncher.Launch(configurations[0], debugger, noDebug, arguments);
     }
 
     private static EnvDTE.Project? FindProjectByName(EnvDTE.Project project, string name)

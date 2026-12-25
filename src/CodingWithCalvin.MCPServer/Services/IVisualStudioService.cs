@@ -46,7 +46,7 @@ public interface IVisualStudioService
     Task<string?> GetStartupProjectAsync();
     Task<bool> SetStartupProjectAsync(string projectName);
     Task<bool> DebugLaunchAsync();
-    Task<LaunchProjectResult> DebugLaunchProjectAsync(string projectName, bool noDebug);
+    Task<LaunchProjectResult> DebugLaunchProjectAsync(string? projectName, bool noDebug, string? arguments);
     Task<bool> DebugLaunchWithoutDebuggingAsync();
     Task<bool> DebugContinueAsync();
     Task<bool> DebugBreakAsync();

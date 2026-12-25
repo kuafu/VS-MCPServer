@@ -87,5 +87,20 @@ public class LaunchProjectResult
     /// Why the launch did not start. Null when <see cref="Started"/> is true.
     /// </summary>
     public string? Message { get; set; }
+
+    /// <summary>
+    /// The launched process. Only set when the launch was given its own arguments.
+    /// </summary>
+    public int? ProcessId { get; set; }
+
+    /// <summary>
+    /// The executable and arguments handed to the debugger. Only set together with <see cref="ProcessId"/>.
+    /// </summary>
+    public string? CommandLine { get; set; }
+
+    /// <summary>
+    /// The working directory from the project's settings. Only set together with <see cref="ProcessId"/>.
+    /// </summary>
+    public string? WorkingDirectory { get; set; }
 }
 

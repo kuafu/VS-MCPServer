@@ -185,8 +185,8 @@ dotnet build src/CodingWithCalvin.VSMCP/CodingWithCalvin.VSMCP.csproj
 - `debugger_evaluate` - Evaluate an expression in the current debug context
 - `debugger_get_callstack` - Get the call stack
 - `debugger_get_locals` - Get local variables in current frame
-- `debugger_launch` - Start debugging (F5), optionally for a specific project
-- `debugger_launch_without_debugging` - Start without debugger (Ctrl+F5), optionally for a specific project
+- `debugger_launch` - Start debugging (F5), optionally for a specific project or with arguments for this launch only
+- `debugger_launch_without_debugging` - Start without debugger (Ctrl+F5), optionally for a specific project or with arguments for this launch only
 - `debugger_list_breakpoints` - List all breakpoints, including conditions and hit-count rules
 - `debugger_remove_breakpoint` - Remove a breakpoint
 - `debugger_set_variable` - Set the value of a local variable
