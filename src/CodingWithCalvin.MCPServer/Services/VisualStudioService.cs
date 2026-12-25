@@ -1514,21 +1514,18 @@ public class VisualStudioService : IVisualStudioService, IDisposable
             }
         }
 
-        if (debugger.CurrentMode == dbgDebugMode.dbgBreakMode &&
-            (debugger.LastBreakReason == dbgEventReason.dbgEventReasonExceptionThrown ||
-             debugger.LastBreakReason == dbgEventReason.dbgEventReasonExceptionNotHandled))
+        // Not limited to Break mode: when the source file is missing, Visual Studio opens its Find
+        // Source dialog first and keeps reporting Run until that dialog is closed.
+        var exception = MCPServerPackage.DebuggerPerformanceCounters?.LastException;
+        if (exception != null)
         {
-            var exception = MCPServerPackage.DebuggerPerformanceCounters?.LastException;
-            if (exception != null)
+            status.Exception = new DebuggerExceptionInfo
             {
-                status.Exception = new DebuggerExceptionInfo
-                {
-                    Name = exception.Name,
-                    Code = exception.Code,
-                    Description = exception.Description,
-                    RecentDebugOutput = ReadDebugOutputTail(dte),
-                };
-            }
+                Name = exception.Name,
+                Code = exception.Code,
+                Description = exception.Description,
+                RecentDebugOutput = ReadDebugOutputTail(dte),
+            };
         }
 
         return status;
