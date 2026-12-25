@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 
 namespace CodingWithCalvin.MCPServer.Services;
@@ -18,6 +19,9 @@ public interface IServerProcessManager
 
     /// <summary>Port the running server was started on, or null when it is not running.</summary>
     int? CurrentPort { get; }
+
+    /// <summary>When the running server process was launched, or null when it is not running.</summary>
+    DateTime? StartedAtUtc { get; }
 
     string? LogFilePath { get; }
 

@@ -128,6 +128,7 @@ public interface IVisualStudioRpc
 public interface IServerRpc
 {
     Task<List<ToolInfo>> GetAvailableToolsAsync();
+    Task<ServerActivity> GetServerActivityAsync();
     Task ShutdownAsync();
 }
 

@@ -16,6 +16,7 @@ namespace CodingWithCalvin.MCPServer.Server;
 public class RpcClient : IVisualStudioRpc, IServerRpc, IDisposable
 {
     private readonly CancellationTokenSource _shutdownCts;
+    private readonly ToolActivityTracker _activity;
     private NamedPipeClientStream? _pipeClient;
     private JsonRpc? _jsonRpc;
     private IVisualStudioRpc? _proxy;
@@ -24,9 +25,10 @@ public class RpcClient : IVisualStudioRpc, IServerRpc, IDisposable
 
     public bool IsConnected => _pipeClient?.IsConnected ?? false;
 
-    public RpcClient(CancellationTokenSource shutdownCts)
+    public RpcClient(CancellationTokenSource shutdownCts, ToolActivityTracker activity)
     {
         _shutdownCts = shutdownCts;
+        _activity = activity;
     }
 
     public async Task ConnectAsync(string pipeName, int timeoutMs = 10000)
@@ -93,6 +95,8 @@ public class RpcClient : IVisualStudioRpc, IServerRpc, IDisposable
         _cachedTools = tools;
         return Task.FromResult(tools);
     }
+
+    public Task<ServerActivity> GetServerActivityAsync() => Task.FromResult(_activity.Snapshot());
 
     public Task ShutdownAsync()
     {

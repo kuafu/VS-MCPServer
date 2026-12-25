@@ -105,6 +105,8 @@ public class ServerShutdownTests
 
         public Task<List<ToolInfo>> GetAvailableToolsAsync() => Task.FromResult(new List<ToolInfo>());
 
+        public Task<ServerActivity?> GetServerActivityAsync() => Task.FromResult<ServerActivity?>(null);
+
         public async Task RequestShutdownAsync() => await Task.Delay(25).ConfigureAwait(false);
 
         public void Dispose()

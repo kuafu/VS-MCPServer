@@ -29,6 +29,9 @@
     <!-- UI Automation client, used by DialogAutomation to read and answer modal dialogs. -->
     <Reference Include="UIAutomationClient" />
     <Reference Include="UIAutomationTypes" />
+    <!-- WPF content of the status window. -->
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.Xaml" />
   </ItemGroup>
 
   <ItemGroup>

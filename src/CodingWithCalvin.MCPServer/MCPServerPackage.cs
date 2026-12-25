@@ -6,6 +6,7 @@ using CodingWithCalvin.Otel4Vsix;
 using CodingWithCalvin.MCPServer.Commands;
 using CodingWithCalvin.MCPServer.Dialogs;
 using CodingWithCalvin.MCPServer.Services;
+using CodingWithCalvin.MCPServer.ToolWindows;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
@@ -30,6 +31,7 @@ namespace CodingWithCalvin.MCPServer;
 [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExists_string, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideAutoLoad(VSConstants.UICONTEXT.EmptySolution_string, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideMenuResource("Menus.ctmenu", 1)]
+[ProvideToolWindow(typeof(ServerStatusWindow), Style = VsDockStyle.Tabbed, Window = EnvDTE.Constants.vsWindowKindOutput)]
 [Guid(VSCommandTableVsct.guidMCPServerPackageString)]
 public sealed class MCPServerPackage : AsyncPackage
 {
@@ -139,6 +141,20 @@ public sealed class MCPServerPackage : AsyncPackage
         });
     }
 
+    internal void ShowStatusWindow()
+    {
+        _ = JoinableTaskFactory.RunAsync(
+            () => ShowToolWindowAsync(typeof(ServerStatusWindow), 0, create: true, DisposalToken));
+    }
+
+    public override IVsAsyncToolWindowFactory? GetAsyncToolWindowFactory(Guid toolWindowType) =>
+        toolWindowType == typeof(ServerStatusWindow).GUID ? this : null;
+
+    protected override string GetToolWindowTitle(Type toolWindowType, int id) =>
+        toolWindowType == typeof(ServerStatusWindow)
+            ? ServerStatusWindow.Title
+            : base.GetToolWindowTitle(toolWindowType, id);
+
     private static void WriteToPane(IVsOutputWindowPane? pane, string message)
     {
         try
@@ -151,6 +167,19 @@ public sealed class MCPServerPackage : AsyncPackage
         }
     }
 
+    internal static int GlobalPort => Settings?.Port ?? 5050;
+
+    /// <summary>
+    /// Full path of the open solution, or null or empty when there is none.
+    /// </summary>
+    internal static string? GetSolutionFullName()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        var dte = Package.GetGlobalService(typeof(EnvDTE.DTE)) as EnvDTE.DTE;
+        return dte?.Solution?.FullName;
+    }
+
     /// <summary>
     /// Port for the current solution: the <c>.vs/vs-mcp.json</c> override when valid, otherwise
     /// the global setting. Must be called on the UI thread because it reads the DTE.
@@ -159,9 +188,8 @@ public sealed class MCPServerPackage : AsyncPackage
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
-        var globalPort = Settings?.Port ?? 5050;
-        var dte = Package.GetGlobalService(typeof(EnvDTE.DTE)) as EnvDTE.DTE;
-        var solutionFullName = dte?.Solution?.FullName;
+        var globalPort = GlobalPort;
+        var solutionFullName = GetSolutionFullName();
 
         if (string.IsNullOrEmpty(solutionFullName))
         {

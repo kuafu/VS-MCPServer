@@ -208,6 +208,14 @@ Download the latest `.vsix` from the [Releases](https://github.com/CodingWithCal
 2. Go to **Tools > MCP Server > Start Server** (or enable auto-start in settings)
 3. The MCP server starts on `http://localhost:5050`
 
+### 📟 Status window
+
+**Tools > MCP Server > MCP 状态** shows the port and state in the menu itself and opens a dockable
+window (also under **View > Other Windows**). It lists the URL this Visual Studio instance really
+serves, where the port comes from (`.vs/vs-mcp.json` or the global setting), the last tool call, the
+open solution, the Visual Studio process ID and the extension version. The server is asked every two
+seconds while the window is visible, so "running" means it answered and is listening.
+
 ### 🤖 Configuring Claude Desktop & Claude Code
 
 Add this to your Claude Desktop or Claude Code MCP settings (preferred HTTP method):

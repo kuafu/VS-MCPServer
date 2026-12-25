@@ -39,6 +39,12 @@ internal sealed class ServerCommands
         restartCommand.BeforeQueryStatus += OnBeforeQueryStatusStop;
         commandService.AddCommand(restartCommand);
 
+        // Status window command; its text carries the port and state
+        var showStatusCommandId = new CommandID(VSCommandTableVsct.guidMCPServerPackageCmdSet.Guid, VSCommandTableVsct.guidMCPServerPackageCmdSet.cmdidShowStatus);
+        var showStatusCommand = new OleMenuCommand(OnShowStatus, showStatusCommandId);
+        showStatusCommand.BeforeQueryStatus += OnBeforeQueryStatusShowStatus;
+        commandService.AddCommand(showStatusCommand);
+
         // Copy Server URL command
         var copyUrlCommandId = new CommandID(VSCommandTableVsct.guidMCPServerPackageCmdSet.Guid, VSCommandTableVsct.guidMCPServerPackageCmdSet.cmdidCopyServerUrl);
         var copyUrlCommand = new OleMenuCommand(OnCopyServerUrl, copyUrlCommandId);
@@ -72,6 +78,27 @@ internal sealed class ServerCommands
         }
     }
 
+    private static void OnBeforeQueryStatusShowStatus(object sender, EventArgs e)
+    {
+        if (sender is OleMenuCommand command)
+        {
+            var serverManager = MCPServerPackage.ServerManager;
+
+            // The menu cannot wait for the server to answer, so an open connection has to do here.
+            var health = ServerStatusText.GetHealth(
+                serverManager?.IsRunning == true,
+                MCPServerPackage.RpcServer?.IsConnected == true,
+                serverManager?.StartedAtUtc,
+                DateTime.UtcNow);
+            command.Text = ServerStatusText.MenuText(health, serverManager?.CurrentPort);
+        }
+    }
+
+    private static void OnShowStatus(object sender, EventArgs e)
+    {
+        MCPServerPackage.Instance?.ShowStatusWindow();
+    }
+
     internal static ServerStartSettings CaptureSettings()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -89,7 +116,7 @@ internal sealed class ServerCommands
         };
     }
 
-    private static void OnStartServer(object sender, EventArgs e)
+    internal static void OnStartServer(object sender, EventArgs e)
     {
         // Capture everything we need on UI thread before going to background
         EnsureServicesInitialized();
@@ -108,7 +135,7 @@ internal sealed class ServerCommands
         });
     }
 
-    private static void OnStopServer(object sender, EventArgs e)
+    internal static void OnStopServer(object sender, EventArgs e)
     {
         var serverManager = MCPServerPackage.ServerManager;
         if (serverManager == null) return;
@@ -123,7 +150,7 @@ internal sealed class ServerCommands
         });
     }
 
-    private static void OnRestartServer(object sender, EventArgs e)
+    internal static void OnRestartServer(object sender, EventArgs e)
     {
         var serverManager = MCPServerPackage.ServerManager;
         if (serverManager == null) return;
@@ -141,13 +168,13 @@ internal sealed class ServerCommands
         });
     }
 
-    private static void OnCopyServerUrl(object sender, EventArgs e)
+    internal static void OnCopyServerUrl(object sender, EventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
 
-        var port = MCPServerPackage.ResolveEffectivePort();
-        var url = $"http://localhost:{port}/sse";
-        Clipboard.SetText(url);
+        // A running server keeps its port until it restarts, even if the solution now asks for another.
+        var port = MCPServerPackage.ServerManager?.CurrentPort ?? MCPServerPackage.ResolveEffectivePort();
+        Clipboard.SetText(ServerStatusText.Url(port));
     }
 
     private static void OnShowTools(object sender, EventArgs e)

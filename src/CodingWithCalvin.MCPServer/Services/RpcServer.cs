@@ -198,6 +198,12 @@ public class RpcServer : IRpcServer, IVisualStudioRpc
         return await _serverProxy.GetAvailableToolsAsync();
     }
 
+    public async Task<ServerActivity?> GetServerActivityAsync()
+    {
+        var serverProxy = _serverProxy;
+        return serverProxy == null ? null : await serverProxy.GetServerActivityAsync().ConfigureAwait(false);
+    }
+
     public async Task RequestShutdownAsync()
     {
         if (_serverProxy != null)

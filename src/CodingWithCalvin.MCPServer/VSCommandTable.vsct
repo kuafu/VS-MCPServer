@@ -6,6 +6,9 @@
 
   <Commands package="guidMCPServerPackage">
     <Groups>
+      <Group guid="guidMCPServerPackageCmdSet" id="MCPServerStatusGroup" priority="0x0500">
+        <Parent guid="guidMCPServerPackageCmdSet" id="MCPServerMenu"/>
+      </Group>
       <Group guid="guidMCPServerPackageCmdSet" id="MCPServerMenuGroup" priority="0x0600">
         <Parent guid="guidMCPServerPackageCmdSet" id="MCPServerMenu"/>
       </Group>
@@ -29,6 +32,15 @@
     </Menus>
 
     <Buttons>
+      <Button guid="guidMCPServerPackageCmdSet" id="cmdidShowStatus" priority="0x0100" type="Button">
+        <Parent guid="guidMCPServerPackageCmdSet" id="MCPServerStatusGroup"/>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>MCP 状态</ButtonText>
+          <CanonicalName>MCPServer.ShowStatus</CanonicalName>
+          <LocCanonicalName>MCPServer.ShowStatus</LocCanonicalName>
+        </Strings>
+      </Button>
       <Button guid="guidMCPServerPackageCmdSet" id="cmdidStartServer" priority="0x0100" type="Button">
         <Parent guid="guidMCPServerPackageCmdSet" id="MCPServerMenuGroup"/>
         <Strings>
@@ -72,6 +84,13 @@
     </Buttons>
   </Commands>
 
+  <CommandPlacements>
+    <!-- View > Other Windows, where Visual Studio lists tool windows -->
+    <CommandPlacement guid="guidMCPServerPackageCmdSet" id="cmdidShowStatus" priority="0x0100">
+      <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1"/>
+    </CommandPlacement>
+  </CommandPlacements>
+
   <Symbols>
     <GuidSymbol name="guidMCPServerPackage" value="{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}" />
     <GuidSymbol name="guidMCPServerPackageCmdSet" value="{B2C3D4E5-F6A7-8901-BCDE-F12345678901}">
@@ -79,11 +98,13 @@
       <IDSymbol name="MCPServerMenuGroup" value="0x1100"/>
       <IDSymbol name="MCPServerCopyGroup" value="0x1200"/>
       <IDSymbol name="MCPServerSettingsGroup" value="0x1300"/>
+      <IDSymbol name="MCPServerStatusGroup" value="0x1400"/>
       <IDSymbol name="cmdidStartServer" value="0x0100"/>
       <IDSymbol name="cmdidStopServer" value="0x0101"/>
       <IDSymbol name="cmdidRestartServer" value="0x0102"/>
       <IDSymbol name="cmdidCopyServerUrl" value="0x0103"/>
       <IDSymbol name="cmdidShowTools" value="0x0104"/>
+      <IDSymbol name="cmdidShowStatus" value="0x0105"/>
     </GuidSymbol>
   </Symbols>
 </CommandTable>

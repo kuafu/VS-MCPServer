@@ -32,9 +32,11 @@ public class ServerProcessManager : IServerProcessManager
     private string? _logFilePath;
     private IVsOutputWindowPane? _outputPane;
     private int? _currentPort;
+    private DateTime _startedAtUtc;
 
     public bool IsRunning => _serverProcess != null && !_serverProcess.HasExited;
     public int? CurrentPort => IsRunning ? _currentPort : null;
+    public DateTime? StartedAtUtc => IsRunning ? _startedAtUtc : null;
     public string? LogFilePath => _logFilePath;
 
     [ImportingConstructor]
@@ -89,6 +91,7 @@ public class ServerProcessManager : IServerProcessManager
         }
 
         // Store in field and capture local reference to avoid race conditions
+        _startedAtUtc = DateTime.UtcNow;
         _serverProcess = process;
 
         process.EnableRaisingEvents = true;

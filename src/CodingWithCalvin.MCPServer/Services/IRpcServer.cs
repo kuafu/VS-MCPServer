@@ -14,5 +14,9 @@ public interface IRpcServer : IDisposable
     Task StartAsync(string pipeName);
     Task StopAsync();
     Task<List<ToolInfo>> GetAvailableToolsAsync();
+
+    /// <summary>What the server process reports about itself, or null when it is not connected.</summary>
+    Task<ServerActivity?> GetServerActivityAsync();
+
     Task RequestShutdownAsync();
 }

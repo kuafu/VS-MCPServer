@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CodingWithCalvin.MCPServer.Server;
 using CodingWithCalvin.MCPServer.Server.Tools;
+using CodingWithCalvin.MCPServer.Shared;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -71,7 +72,8 @@ static async Task RunServerAsync(string pipeName, string host, int port, string 
     using var shutdownCts = new CancellationTokenSource();
 
     // Connect to Visual Studio via named pipe
-    var rpcClient = new RpcClient(shutdownCts);
+    var activity = new ToolActivityTracker();
+    var rpcClient = new RpcClient(shutdownCts, activity);
     await rpcClient.ConnectAsync(pipeName);
 
     Console.Error.WriteLine($"Connected to Visual Studio via pipe: {pipeName}");
@@ -108,6 +110,7 @@ static async Task RunServerAsync(string pipeName, string host, int port, string 
     .WithTools<DialogTools>()
     .AddCallToolFilter(next => async (context, cancellationToken) =>
     {
+        using var call = activity.Begin(context.Params?.Name ?? "unknown");
         var result = await next(context, cancellationToken).ConfigureAwait(false);
 
         // Every tool except dialog_list and dialog_respond reaches its own return point here;
@@ -130,6 +133,10 @@ static async Task RunServerAsync(string pipeName, string host, int port, string 
     // Register shutdown token to stop the application
     var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
     shutdownCts.Token.Register(() => lifetime.StopApplication());
+
+    // ApplicationStarted fires after Kestrel has bound the port, so this is the real state.
+    lifetime.ApplicationStarted.Register(() => activity.SetListening(true));
+    lifetime.ApplicationStopping.Register(() => activity.SetListening(false));
 
     Console.Error.WriteLine($"MCP Server listening on {bindingUrl} (LogLevel: {logLevel})");
 

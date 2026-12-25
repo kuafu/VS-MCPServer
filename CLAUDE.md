@@ -124,6 +124,7 @@ dotnet build src/CodingWithCalvin.VSMCP/CodingWithCalvin.VSMCP.csproj
 - `Services/VisualStudioService.cs` - VS API wrapper for all VS operations
 - `Services/RpcServer.cs` - Named pipe JSON-RPC server
 - `Services/ServerProcessManager.cs` - Server process lifecycle management
+- `Services/ServerStatus.cs`, `Services/ServerStatusReader.cs` - Text and facts behind the status window (`ToolWindows/`)
 - `Services/TestExplorerInterop.cs` - Reflection bridge to Test Explorer (see the file's remarks for why it cannot be a compile-time reference)
 - `Services/TestResultsInterop.cs` - Reflection bridge to the individual test results behind Test Explorer (internal types; see the file's remarks)
 - `Services/TerminalInterop.cs` - Reflection bridge to the integrated terminal, over the brokered service container
