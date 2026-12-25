@@ -92,6 +92,7 @@ public class ServerProcessManager : IServerProcessManager
 
         // Store in field and capture local reference to avoid race conditions
         _startedAtUtc = DateTime.UtcNow;
+        _currentPort = settings.Port;
         _serverProcess = process;
 
         process.EnableRaisingEvents = true;
@@ -118,8 +119,6 @@ public class ServerProcessManager : IServerProcessManager
         {
             throw new InvalidOperationException($"MCP Server process exited immediately with code {process.ExitCode}");
         }
-
-        _currentPort = settings.Port;
     }
 
     /// <remarks>
