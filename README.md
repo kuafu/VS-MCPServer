@@ -100,7 +100,7 @@
 | `debugger_list_breakpoints` | List all breakpoints, including conditions and hit-count rules |
 | `debugger_remove_breakpoint` | Remove a breakpoint |
 | `debugger_set_variable` | Set the value of a local variable |
-| `debugger_status` | Get current debugger state |
+| `debugger_status` | Get current debugger state, including exception details when the break was caused by an exception |
 | `debugger_step_into` | Step into (F11) |
 | `debugger_step_out` | Step out (Shift+F11) |
 | `debugger_step_over` | Step over (F10) |

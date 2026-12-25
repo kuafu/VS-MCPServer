@@ -1514,7 +1514,56 @@ public class VisualStudioService : IVisualStudioService, IDisposable
             }
         }
 
+        if (debugger.CurrentMode == dbgDebugMode.dbgBreakMode &&
+            (debugger.LastBreakReason == dbgEventReason.dbgEventReasonExceptionThrown ||
+             debugger.LastBreakReason == dbgEventReason.dbgEventReasonExceptionNotHandled))
+        {
+            var exception = MCPServerPackage.DebuggerPerformanceCounters?.LastException;
+            if (exception != null)
+            {
+                status.Exception = new DebuggerExceptionInfo
+                {
+                    Name = exception.Name,
+                    Code = exception.Code,
+                    Description = exception.Description,
+                    RecentDebugOutput = ReadDebugOutputTail(dte),
+                };
+            }
+        }
+
         return status;
+    }
+
+    private const int DebugOutputTailLines = 20;
+
+    /// <summary>
+    /// Reads the end of the Debug output pane. Assertion macros raise a plain breakpoint exception,
+    /// so the text they print just before it is the only thing that tells them apart.
+    /// </summary>
+    private static string ReadDebugOutputTail(DTE2 dte)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        try
+        {
+            foreach (EnvDTE.OutputWindowPane pane in dte.ToolWindows.OutputWindow.OutputWindowPanes)
+            {
+                if (Guid.TryParse(pane.Guid, out var paneGuid) && paneGuid == VSConstants.OutputWindowPaneGuid.DebugPane_guid)
+                {
+                    var end = pane.TextDocument.EndPoint;
+                    var start = end.CreateEditPoint();
+                    start.LineUp(DebugOutputTailLines);
+                    start.StartOfLine();
+                    return start.GetText(end).Trim();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            VsixTelemetry.TrackException(ex);
+        }
+
+        return string.Empty;
     }
 
     public async Task<string?> GetStartupProjectAsync()

@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using CodingWithCalvin.MCPServer.Shared.Models;
 using CodingWithCalvin.Otel4Vsix;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Debugger.Interop;
@@ -17,6 +18,7 @@ internal sealed class DebuggerPerformanceCounterService : IDebugEventCallback2, 
     private readonly object _sync = new();
     private IVsDebugger? _debugger;
     private IDebugProgram150? _lastBreakProgram;
+    private DebuggerExceptionInfo? _lastException;
     private uint _modeEventsCookie;
     private bool _debugEventsRegistered;
     private bool _modeEventsRegistered;
@@ -26,6 +28,21 @@ internal sealed class DebuggerPerformanceCounterService : IDebugEventCallback2, 
     public DebuggerPerformanceCounterService(IServiceProvider serviceProvider)
     {
         _serviceProvider = serviceProvider;
+    }
+
+    /// <summary>
+    /// The exception that caused the current break, or null once the debuggee runs again. The
+    /// automation model only reports that an exception occurred, not which one.
+    /// </summary>
+    public DebuggerExceptionInfo? LastException
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _lastException;
+            }
+        }
     }
 
     public void Initialize()
@@ -134,6 +151,15 @@ internal sealed class DebuggerPerformanceCounterService : IDebugEventCallback2, 
                 }
             }
 
+            if (pEvent is IDebugExceptionEvent2 exceptionEvent)
+            {
+                var exception = ReadException(exceptionEvent);
+                lock (_sync)
+                {
+                    _lastException = exception;
+                }
+            }
+
             return VSConstants.S_OK;
         }
         finally
@@ -154,9 +180,33 @@ internal sealed class DebuggerPerformanceCounterService : IDebugEventCallback2, 
         if (newmode != DBGMODE.DBGMODE_Break)
         {
             ClearProgram();
+            lock (_sync)
+            {
+                _lastException = null;
+            }
         }
 
         return VSConstants.S_OK;
+    }
+
+    private static DebuggerExceptionInfo? ReadException(IDebugExceptionEvent2 exceptionEvent)
+    {
+        var details = new EXCEPTION_INFO[1];
+        if (exceptionEvent.GetException(details) != VSConstants.S_OK)
+        {
+            return null;
+        }
+
+        ReleaseComObject(details[0].pProgram);
+        exceptionEvent.GetExceptionDescription(out var description);
+
+        return new DebuggerExceptionInfo
+        {
+            Name = details[0].bstrExceptionName ?? string.Empty,
+            // C++ and CLR exceptions are identified by type name and report code 0.
+            Code = details[0].dwCode == 0 ? null : $"0x{details[0].dwCode:X8}",
+            Description = description?.Trim() ?? string.Empty,
+        };
     }
 
     private bool TryRetainProgram(IDebugProgram150 program)

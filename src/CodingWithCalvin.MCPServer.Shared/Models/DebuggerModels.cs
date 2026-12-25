@@ -10,6 +10,15 @@ public class DebuggerStatus
     public int CurrentLine { get; set; }
     public string CurrentFunction { get; set; } = string.Empty;
     public long? ElapsedMillisecondsSinceLastBreak { get; set; }
+    public DebuggerExceptionInfo? Exception { get; set; }
+}
+
+public class DebuggerExceptionInfo
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Code { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public string RecentDebugOutput { get; set; } = string.Empty;
 }
 
 public enum BreakpointConditionType

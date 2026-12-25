@@ -20,7 +20,7 @@ public class DebuggerTools
     }
 
     [McpServerTool(Name = "debugger_status", ReadOnly = true)]
-    [Description("Get the current debugger state. Returns the mode (Design = not debugging, Run = executing, Break = paused at breakpoint/step), break reason, current source location (file, line, function), and debugged process name. In Break mode after a breakpoint or step, ElapsedMillisecondsSinceLastBreak is the Visual Studio PerfTips execution time since the previous breakpoint/step (or debug start); otherwise it is null. Always succeeds regardless of debugger state.")]
+    [Description("Get the current debugger state. Returns the mode (Design = not debugging, Run = executing, Break = paused at breakpoint/step), break reason, current source location (file, line, function), and debugged process name. In Break mode after a breakpoint or step, ElapsedMillisecondsSinceLastBreak is the Visual Studio PerfTips execution time since the previous breakpoint/step (or debug start); otherwise it is null. When the break was caused by an exception, Exception holds its name, code, description and the last lines of the Debug output (assertion macros all raise breakpoint exception 0x80000003, so read RecentDebugOutput to tell them apart); otherwise it is null. Always succeeds regardless of debugger state.")]
     public async Task<string> GetDebuggerStatusAsync()
     {
         var status = await _rpcClient.GetDebuggerStatusAsync();
